@@ -4,11 +4,11 @@ import os
 import ollama
 
 # App title
-st.set_page_config(page_title="Llama 3 Chatbot")
+st.set_page_config(page_title="Ollama Chatbot")
 # Function for generating LLaMA3 response.
-def generate_llama3_response(df, prompt, model_name="llama3"):
+def generate_ollama_response(df, prompt, model_name="minimax-m2:cloud"):
     context = f"The dataframe has columns: {', '.join(df.columns)}\n\nUser Query: {prompt}\n\n"
-    context += "Generate Python Pandas code to answer the query and give output in variable named result.Use df as the dataframe(which is already imported).Import packages needed(apart from pandas).Perform necessary checks priorly. Only give final code in return nothing else."
+    context += "Generate Python Pandas code to answer the query and give output in variable named result.Use df as the dataframe(which is already imported).Import packages needed(apart from pandas). Only give final code in return nothing else."
 
     os.system(r'"C:\Users\ltcol\AppData\Local\Programs\Ollama\ollama.exe" pull llama3')
     response = ollama.chat(
@@ -22,7 +22,21 @@ def CodeExecutor(df,code):
     result  = 0
     local_vars = {"df": df,"result": result}
     try:
-        exec(code[3:-3], {}, local_vars)
+        if code.startswith('```python'):
+            if code.endswith('```'):
+                exec(code[9:-3], {}, local_vars)
+            else:
+                exec(code[9:], {}, local_vars)
+        elif code.startswith('```'):
+            if code.endswith('```'):
+                exec(code[3:-3], {}, local_vars)
+            else:
+                exec(code[3:], {}, local_vars)
+        else:
+            exec(code, {}, local_vars)
+
+
+
         if "result" in local_vars:
             return local_vars["result"]
         return "No result variable found in code."
@@ -34,12 +48,17 @@ def CodeExecutor(df,code):
 
 # Replicate Credentials
 with st.sidebar:
-    st.title('Llama 3 Chatbot')
-    st.write('This chatbot is created using the open-source Llama 3 LLM model from Meta.')
+    st.title('Ollama Chatbot')
+    st.write('This chatbot is created using the open-source Ollama.')
+
     uploaded_file = st.file_uploader(
         "Upload a file(in excel)",
         type=["xlsx"]
     )
+    st.write('It is advised to deal with missing values beforehand to prevent error')
+    st.write("Please use technical terms like 'mean'(for average), 'std'(for standard deviation),'groupby'(for grouping columns) etc.")
+    st.write('This chatbot is not for plotting or other uses anything.')
+    st.write('Only for result that are tabular')
     try:
         df = pd.read_excel(uploaded_file)
         st.dataframe(df)
@@ -71,7 +90,8 @@ if prompt := st.chat_input(disabled=0):
 if st.session_state.messages[-1]["role"] != "assistant":
     with st.chat_message("assistant"):
         with st.spinner("Thinking..."):
-            response = generate_llama3_response(df,prompt=prompt)
+            response = generate_ollama_response(df,prompt=prompt)
+            #st.text(response)
             result = CodeExecutor(df,response)
             if isinstance(result, pd.DataFrame):
                 st.dataframe(result)
